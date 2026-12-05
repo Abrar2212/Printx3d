@@ -19,6 +19,12 @@ services:
         sync: false
       - key: ADMIN_PASSWORD # everything, incl. filaments and 3D settings
         sync: false
+      - key: BREVO_API_KEY # order emails (lib/mail.ts); empty: none sent
+        sync: false
+      - key: MAIL_FROM # sender verified in Brevo
+        sync: false
+      - key: SHOP_EMAIL # receives "New order" emails
+        sync: false
 
 databases:
   - name: printx3d-db

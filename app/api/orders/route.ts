@@ -1,9 +1,10 @@
 // GET  /api/orders     — list all orders (admin)
 // POST /api/orders     — create a new order
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { sendOrderEmails } from "@/lib/mail";
 import { MATERIAL_IDS, materialName, priceFor } from "@/lib/materials";
 import { FONT_STYLE_OPTIONS } from "@/types";
 import { keychainText, lineLimit, MAX_LINE_CHARS, MAX_LINES } from "@/lib/keychain-text";
@@ -146,6 +147,8 @@ export async function POST(req: NextRequest) {
     });
 
     const orderCode = `PX-${order.id.slice(0, 8).toUpperCase()}`;
+    const siteUrl = req.nextUrl.origin;
+    after(() => sendOrderEmails(order, data.customerEmail?.trim(), siteUrl)); // after the response: the customer doesn't wait
 
     return NextResponse.json({ ...order, orderCode }, { status: 201 });
   } catch (error) {
