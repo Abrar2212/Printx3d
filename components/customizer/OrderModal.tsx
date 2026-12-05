@@ -47,6 +47,7 @@ export default function OrderModal({
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [orderResult, setOrderResult] = useState<{
@@ -78,6 +79,10 @@ export default function OrderModal({
       setError("Please enter your delivery address.");
       return;
     }
+    if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) {
+      setError("Please check your email address, or leave it empty.");
+      return;
+    }
 
     setLoading(true);
     setError(null);
@@ -92,6 +97,7 @@ export default function OrderModal({
         material,
         quantity,
         customerName: name.trim() || "Customer",
+        customerEmail: email.trim(),
         customerPhone: phone.trim(),
         shippingAddress: address.trim(),
       };
@@ -136,6 +142,7 @@ export default function OrderModal({
     setPhone("");
     setAddress("");
     setName("");
+    setEmail("");
     setError(null);
     onClose();
   };
@@ -315,6 +322,22 @@ export default function OrderModal({
                 autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                className={`${fieldClass} h-12`}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="order-email" className="block text-sm font-semibold">
+                Email <span className="font-normal text-secondary-slate">(optional, for your order confirmation)</span>
+              </label>
+              <input
+                id="order-email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
                 className={`${fieldClass} h-12`}
               />
             </div>
