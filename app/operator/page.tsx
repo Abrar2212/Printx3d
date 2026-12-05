@@ -8,6 +8,7 @@ export default async function OperatorPage() {
     orderBy: { createdAt: "desc" },
     include: {
       orderItems: {
+        orderBy: { id: "asc" },
         include: {
           style: { select: { id: true, name: true } },
           color: { select: { id: true, name: true, hexCode: true } },

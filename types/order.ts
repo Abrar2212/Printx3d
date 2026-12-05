@@ -4,15 +4,19 @@ import type { OrderStatus, PaymentStatus, MeshDimensions } from "./index";
 
 // ─── API Payloads ─────────────────────────────────────────────
 
-/** POST /api/orders  —  request body */
-export interface CreateOrderPayload {
+export interface OrderItemInput {
   customText: string;
   styleId: string;
   colorId: string;        // Text Color
-  baseColorId?: string;   // Key Contour Backplate Color
+  baseColorId?: string | null; // Key Contour Backplate Color
   fontStyle?: string;     // Font Style ID (e.g. "helvetiker_bold")
   material?: string;      // "PLA" | "TPU"
   quantity: number;
+}
+
+/** POST /api/orders  —  request body (single item or multi-item cart) */
+export interface CreateOrderPayload extends Partial<OrderItemInput> {
+  items?: OrderItemInput[];
   customerName: string;
   customerEmail: string;
   customerPhone?: string;

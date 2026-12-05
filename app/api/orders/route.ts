@@ -11,8 +11,8 @@ import { keychainText, lineLimit, MAX_LINE_CHARS, MAX_LINES } from "@/lib/keycha
 
 const FONT_IDS = new Set(FONT_STYLE_OPTIONS.map((f) => f.id));
 
-// ─── Zod validation schema ────────────────────────────────────
-const CreateOrderSchema = z.object({
+// ─── Zod validation schemas ───────────────────────────────────
+const OrderItemInputSchema = z.object({
   customText: z
     .string()
     .min(1, "Custom text is required")
@@ -36,10 +36,18 @@ const CreateOrderSchema = z.object({
     .default("helvetiker_bold"),
   material: z.enum(MATERIAL_IDS).optional().default("PLA"),
   quantity: z.number().int().min(1).max(20).default(1),
+});
+
+const CustomerFieldsSchema = z.object({
   customerName: z.string().max(100).optional().default("Customer"),
   customerEmail: z.string().trim().email("Please enter a valid email address"),
   customerPhone: z.string().min(5, "Phone number is required"),
   shippingAddress: z.string().min(5, "Please enter a full delivery address"),
+});
+
+const CreateSingleOrderSchema = OrderItemInputSchema.merge(CustomerFieldsSchema);
+const CreateCartOrderSchema = CustomerFieldsSchema.extend({
+  items: z.array(OrderItemInputSchema).min(1, "Cart is empty").max(50, "Too many items in cart"),
 });
 
 // ─── GET ──────────────────────────────────────────────────────
@@ -52,6 +60,7 @@ export async function GET(req: NextRequest) {
       where: status ? { status: status as any } : undefined,
       include: {
         orderItems: {
+          orderBy: { id: "asc" },
           include: {
             style: { select: { id: true, name: true, fontFamily: true } },
             color: { select: { id: true, name: true, hexCode: true } },
@@ -73,68 +82,107 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const data = CreateOrderSchema.parse(body);
+    const isCartPayload = body && typeof body === "object" && Array.isArray((body as { items?: unknown }).items);
 
-    // Fetch the style to get the base price; retired products (e.g. Tactile Wall Plate) can't be ordered
-    const style = await db.style.findFirst({
-      where: { id: data.styleId, isActive: true },
-    });
-    if (!style) {
-      return NextResponse.json({ error: "This product is no longer available." }, { status: 422 });
+    const parsedCustomer = isCartPayload
+      ? CreateCartOrderSchema.parse(body)
+      : CreateSingleOrderSchema.parse(body);
+    const rawItems = isCartPayload
+      ? (parsedCustomer as z.infer<typeof CreateCartOrderSchema>).items
+      : [parsedCustomer as z.infer<typeof CreateSingleOrderSchema>];
+
+    // Fetch all referenced active styles and stocked colors in bulk
+    const styleIds = [...new Set(rawItems.map((i) => i.styleId))];
+    const allColorIds = [
+      ...new Set(rawItems.flatMap((i) => [i.colorId, ...(i.baseColorId ? [i.baseColorId] : [])])),
+    ];
+
+    const [styles, colors] = await Promise.all([
+      db.style.findMany({ where: { id: { in: styleIds }, isActive: true } }),
+      db.color.findMany({ where: { id: { in: allColorIds }, inStock: true } }),
+    ]);
+
+    const styleMap = new Map(styles.map((s) => [s.id, s]));
+    const colorMap = new Map(colors.map((c) => [c.id, c]));
+
+    let totalPrice = 0;
+    const orderItemsToCreate: {
+      styleId: string;
+      colorId: string;
+      baseColorId: string | null;
+      fontStyle: string;
+      material: string;
+      customText: string;
+      quantity: number;
+      unitPrice: number;
+    }[] = [];
+
+    for (const item of rawItems) {
+      const style = styleMap.get(item.styleId);
+      if (!style) {
+        return NextResponse.json(
+          { error: rawItems.length > 1 ? "One of the items in your cart is no longer available." : "This product is no longer available." },
+          { status: 422 }
+        );
+      }
+
+      const limit = lineLimit(style.config);
+      if (item.customText.split(/\r?\n/).filter((l) => l.trim()).length > limit) {
+        return NextResponse.json(
+          { error: `${style.name} allows at most ${limit} line${limit > 1 ? "s" : ""} of text.` },
+          { status: 422 }
+        );
+      }
+      const customText = keychainText(item.customText, limit);
+
+      const textColor = colorMap.get(item.colorId);
+      const baseColor = item.baseColorId ? colorMap.get(item.baseColorId) : null;
+      const colorsValid =
+        !!textColor &&
+        textColor.materials.includes(item.material) &&
+        (!item.baseColorId || (!!baseColor && baseColor.materials.includes(item.material)));
+
+      if (!colorsValid) {
+        return NextResponse.json(
+          { error: `A chosen colour is not available in ${materialName(item.material)}. Please pick another.` },
+          { status: 422 }
+        );
+      }
+
+      const unitPrice = priceFor(style, item.material);
+      totalPrice += unitPrice * item.quantity;
+
+      orderItemsToCreate.push({
+        styleId: item.styleId,
+        colorId: item.colorId,
+        baseColorId: item.baseColorId || null,
+        fontStyle: item.fontStyle || "helvetiker_bold",
+        material: item.material,
+        customText,
+        quantity: item.quantity,
+        unitPrice,
+      });
     }
 
-    // The admin "Lines" setting for this style may allow fewer than 3 lines.
-    const limit = lineLimit(style.config);
-    if (data.customText.split(/\r?\n/).filter((l) => l.trim()).length > limit) {
-      return NextResponse.json(
-        { error: `This product allows at most ${limit} line${limit > 1 ? "s" : ""} of text.` },
-        { status: 422 }
-      );
-    }
-    const customText = keychainText(data.customText, limit); // stored exactly as it will print
-
-    // Both colours must be in stock, and stocked in the chosen material
-    const colorIds = [...new Set([data.colorId, ...(data.baseColorId ? [data.baseColorId] : [])])];
-    const stocked = await db.color.count({
-      where: { id: { in: colorIds }, inStock: true, materials: { has: data.material } },
-    });
-    if (stocked !== colorIds.length) {
-      return NextResponse.json(
-        { error: `A chosen colour is not available in ${materialName(data.material)}. Please pick another.` },
-        { status: 422 }
-      );
-    }
-
-    const unitPrice = priceFor(style, data.material);
-    const totalPrice = unitPrice * data.quantity;
-
-    const sanitizedPhone = data.customerPhone.trim();
-    const sanitizedEmail = data.customerEmail;
+    const sanitizedPhone = parsedCustomer.customerPhone.trim();
+    const sanitizedEmail = parsedCustomer.customerEmail;
 
     const order = await db.order.create({
       data: {
-        customerName: data.customerName?.trim() || "Customer",
+        customerName: parsedCustomer.customerName?.trim() || "Customer",
         customerEmail: sanitizedEmail,
         customerPhone: sanitizedPhone,
-        shippingAddress: data.shippingAddress.trim(),
+        shippingAddress: parsedCustomer.shippingAddress.trim(),
         totalPrice,
         status: "PENDING",
         paymentStatus: "PENDING",
         orderItems: {
-          create: {
-            styleId: data.styleId,
-            colorId: data.colorId,
-            baseColorId: data.baseColorId || null,
-            fontStyle: data.fontStyle || "helvetiker_bold",
-            material: data.material,
-            customText,
-            quantity: data.quantity,
-            unitPrice,
-          },
+          create: orderItemsToCreate,
         },
       },
       include: {
         orderItems: {
+          orderBy: { id: "asc" },
           include: {
             style: { select: { id: true, name: true } },
             color: { select: { id: true, name: true, hexCode: true } },

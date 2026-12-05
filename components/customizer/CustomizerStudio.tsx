@@ -3,7 +3,7 @@
 import { useState, useRef } from "react";
 import dynamic from "next/dynamic";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowRight } from "@fortawesome/free-solid-svg-icons";
+import { faArrowRight, faBagShopping, faCheck } from "@fortawesome/free-solid-svg-icons";
 import HeroSection from "@/components/HeroSection";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
@@ -14,10 +14,11 @@ import MaterialSelector from "./MaterialSelector";
 import ColorPicker from "./ColorPicker";
 import ColorDuoPicker from "./ColorDuoPicker";
 import OrderModal from "./OrderModal";
-import type { Style, FilamentColor, StyleConfig } from "@/types";
+import { FONT_STYLE_OPTIONS, type Style, type FilamentColor, type StyleConfig } from "@/types";
 import { lineLimit } from "@/lib/keychain-text";
 import { MATERIALS, colorsFor, priceFor } from "@/lib/materials";
 import { keychainSize } from "@/lib/keychain-geometry";
+import { useCart } from "@/lib/cart";
 
 // Load 3D canvas only on client (no SSR)
 const StudioCanvas = dynamic(() => import("@/components/3d/StudioCanvas"), {
@@ -77,6 +78,8 @@ export default function CustomizerStudio({ styles, colors }: Props) {
   const [pickedBaseColorId, setSelectedBaseColorId] = useState("");
   const [selectedFontStyle, setSelectedFontStyle] = useState<string>("helvetiker_bold");
   const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
+  const { addItem, openCart } = useCart();
 
   const pricedStyles = styles.map((s) => ({ ...s, basePrice: priceFor(s, material) })); // in the chosen material
   const selectedStyle = pricedStyles.find((s) => s.id === selectedStyleId) ?? null;
@@ -87,6 +90,32 @@ export default function CustomizerStudio({ styles, colors }: Props) {
   const selectedBaseColorId = selectedBaseColor?.id ?? "";
   const price = selectedStyle?.basePrice ?? 5.99;
   const maxLines = lineLimit(selectedStyle?.config);
+  const canOrder = Boolean(text.trim() && selectedStyle && selectedTextColor);
+
+  const handleAddToCart = () => {
+    if (!selectedStyle || !selectedTextColor || !text.trim()) return;
+    const fontName =
+      FONT_STYLE_OPTIONS.find((f) => f.id === selectedFontStyle)?.name ?? selectedFontStyle;
+    addItem({
+      customText: text.trim(),
+      styleId: selectedStyle.id,
+      styleName: selectedStyle.name,
+      colorId: selectedTextColor.id,
+      colorName: selectedTextColor.name,
+      colorHex: selectedTextColor.hexCode,
+      baseColorId: selectedBaseColor?.id ?? null,
+      baseColorName: selectedBaseColor?.name ?? "Matte Black",
+      baseColorHex: selectedBaseColor?.hexCode ?? "#111111",
+      fontStyle: selectedFontStyle,
+      fontName,
+      material,
+      unitPrice: price,
+      maxLines,
+    });
+    setJustAdded(true);
+    setTimeout(() => setJustAdded(false), 1400);
+    openCart();
+  };
 
   const selectStyle = (id: string) => {
     setSelectedStyleId(id);
@@ -155,21 +184,39 @@ export default function CustomizerStudio({ styles, colors }: Props) {
                   <StyleSelector styles={pricedStyles} selectedId={selectedStyleId} onSelect={selectStyle} />
                 </div>
 
-                <div className="p-5 sm:px-6 border-t border-border bg-surface flex items-center justify-between gap-4 sticky bottom-0 lg:static z-20 rounded-b-3xl lg:rounded-none">
-                  <div>
-                    <div className="font-display text-2xl font-extrabold leading-tight">৳{price.toFixed(2)}</div>
+                <div className="p-4 sm:p-5 sm:px-6 border-t border-border bg-surface space-y-3 sticky bottom-0 lg:static z-20 rounded-b-3xl lg:rounded-none">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <div className="font-display text-2xl font-extrabold leading-tight tabular-nums">
+                      ৳{price.toFixed(2)}
+                    </div>
                     <div className="text-xs font-semibold text-secondary-slate">
-                      Keyring included<span className="hidden sm:inline"> · Pay on delivery</span>
+                      Keyring included · Pay on delivery
                     </div>
                   </div>
-                  <button
-                    onClick={() => setIsOrderModalOpen(true)}
-                    disabled={!text.trim() || !selectedStyleId || !selectedTextColorId}
-                    className="h-12 px-6 bg-brand hover:bg-brand-hover disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-full font-bold text-base whitespace-nowrap shrink-0 transition-colors flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/30"
-                  >
-                    Order now
-                    <FontAwesomeIcon icon={faArrowRight} className="text-xs" />
-                  </button>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleAddToCart}
+                      disabled={!canOrder}
+                      className={`h-12 px-4 rounded-full font-bold text-sm sm:text-base whitespace-nowrap transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-4 ${
+                        justAdded
+                          ? "bg-tertiary-sage text-white focus-visible:ring-tertiary-sage/30"
+                          : "border-2 border-primary-navy text-primary-navy hover:bg-primary-navy hover:text-white focus-visible:ring-primary-navy/20"
+                      }`}
+                    >
+                      <FontAwesomeIcon icon={justAdded ? faCheck : faBagShopping} className="text-xs" />
+                      {justAdded ? "Added" : "Add to cart"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsOrderModalOpen(true)}
+                      disabled={!canOrder}
+                      className="h-12 px-4 bg-brand hover:bg-brand-hover disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-full font-bold text-sm sm:text-base whitespace-nowrap transition-colors flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/30"
+                    >
+                      Order now
+                      <FontAwesomeIcon icon={faArrowRight} className="text-xs" />
+                    </button>
+                  </div>
                 </div>
               </aside>
             </div>

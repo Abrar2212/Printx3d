@@ -17,6 +17,7 @@ const select = {
   totalPrice: true,
   createdAt: true,
   orderItems: {
+    orderBy: { id: "asc" },
     select: {
       id: true,
       customText: true,

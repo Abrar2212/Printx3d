@@ -373,7 +373,9 @@ export default function AdminDashboard({
 
     setDownloadingStl(`${order.id}-${itemIndex}`);
     try {
-      const response = await fetch(`/api/orders/${order.id}/stl?item=${itemIndex}`);
+      const response = await fetch(
+        `/api/orders/${order.id}/stl?item=${itemIndex}&itemId=${encodeURIComponent(item.id)}`
+      );
       if (!response.ok) throw new Error("STL generation failed");
 
       const blob = await response.blob();

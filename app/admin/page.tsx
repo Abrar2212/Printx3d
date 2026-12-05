@@ -9,6 +9,7 @@ export default async function AdminPage() {
       orderBy: { createdAt: "desc" },
       include: {
         orderItems: {
+          orderBy: { id: "asc" },
           include: {
             style: { select: { id: true, name: true, config: true } },
             color: { select: { id: true, name: true, hexCode: true } },

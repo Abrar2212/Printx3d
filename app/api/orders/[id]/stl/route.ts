@@ -22,6 +22,7 @@ export async function GET(
       },
       include: {
         orderItems: {
+          orderBy: { id: "asc" },
           include: {
             color: true,
             baseColor: true,
@@ -38,10 +39,14 @@ export async function GET(
       );
     }
 
-    // Default to first item or query param `itemIndex`
+    // Match by explicit itemId when provided, else fall back to item index
     const searchParams = req.nextUrl.searchParams;
+    const itemId = searchParams.get("itemId");
     const itemIndex = parseInt(searchParams.get("item") || "0", 10);
-    const item = order.orderItems[itemIndex] || order.orderItems[0];
+    const item =
+      (itemId ? order.orderItems.find((i) => i.id === itemId) : undefined) ||
+      order.orderItems[itemIndex] ||
+      order.orderItems[0];
 
     const customText = item.customText || "KEY";
     const fontStyle = item.fontStyle || "helvetiker_bold";
