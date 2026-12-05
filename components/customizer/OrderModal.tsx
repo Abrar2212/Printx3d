@@ -79,8 +79,8 @@ export default function OrderModal({
       setError("Please enter your delivery address.");
       return;
     }
-    if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) {
-      setError("Please check your email address, or leave it empty.");
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      setError("Please enter your email address for the order confirmation.");
       return;
     }
 
@@ -328,11 +328,12 @@ export default function OrderModal({
 
             <div className="space-y-2">
               <label htmlFor="order-email" className="block text-sm font-semibold">
-                Email <span className="font-normal text-secondary-slate">(optional, for your order confirmation)</span>
+                Email <span className="font-normal text-secondary-slate">(for your order confirmation)</span>
               </label>
               <input
                 id="order-email"
                 type="email"
+                required
                 inputMode="email"
                 autoComplete="email"
                 value={email}
@@ -351,7 +352,7 @@ export default function OrderModal({
 
             <button
               type="submit"
-              disabled={loading || !phone.trim() || !address.trim()}
+              disabled={loading || !phone.trim() || !address.trim() || !email.trim()}
               className="w-full h-13 rounded-full bg-brand hover:bg-brand-hover disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-base transition-colors flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/30"
             >
               {loading ? (

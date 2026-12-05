@@ -351,13 +351,15 @@ export default function CheckoutForm({
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-primary-navy uppercase tracking-wider">
-                Email Address <span className="text-muted font-normal">(Optional)</span>
+                Email Address
               </label>
               <input
                 type="email"
+                required
+                aria-label="Email address"
                 value={form.customerEmail}
                 onChange={(e) => set("customerEmail", e.target.value)}
-                placeholder="name@domain.com (optional)"
+                placeholder="name@domain.com"
                 className="w-full h-[42px] px-3.5 rounded-lg bg-white border border-border text-sm text-primary-navy focus:outline-none focus:border-primary-navy focus:ring-2 focus:ring-primary-navy/10 transition-all"
               />
             </div>

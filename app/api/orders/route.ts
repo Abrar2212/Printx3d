@@ -37,7 +37,7 @@ const CreateOrderSchema = z.object({
   material: z.enum(MATERIAL_IDS).optional().default("PLA"),
   quantity: z.number().int().min(1).max(20).default(1),
   customerName: z.string().max(100).optional().default("Customer"),
-  customerEmail: z.string().email().optional().or(z.literal("")),
+  customerEmail: z.string().trim().email("Please enter a valid email address"),
   customerPhone: z.string().min(5, "Phone number is required"),
   shippingAddress: z.string().min(5, "Please enter a full delivery address"),
 });
@@ -109,9 +109,7 @@ export async function POST(req: NextRequest) {
     const totalPrice = unitPrice * data.quantity;
 
     const sanitizedPhone = data.customerPhone.trim();
-    const sanitizedEmail =
-      data.customerEmail?.trim() ||
-      `${sanitizedPhone.replace(/\D/g, "") || "order"}@printx3d.local`;
+    const sanitizedEmail = data.customerEmail;
 
     const order = await db.order.create({
       data: {
@@ -147,8 +145,9 @@ export async function POST(req: NextRequest) {
     });
 
     const orderCode = `PX-${order.id.slice(0, 8).toUpperCase()}`;
-    const siteUrl = req.nextUrl.origin;
-    after(() => sendOrderEmails(order, data.customerEmail?.trim(), siteUrl)); // after the response: the customer doesn't wait
+    // Behind Render's proxy the request origin is the internal localhost:10000; Render sets the public URL.
+    const siteUrl = process.env.RENDER_EXTERNAL_URL ?? req.nextUrl.origin;
+    after(() => sendOrderEmails(order, sanitizedEmail, siteUrl)); // after the response: the customer doesn't wait
 
     return NextResponse.json({ ...order, orderCode }, { status: 201 });
   } catch (error) {
