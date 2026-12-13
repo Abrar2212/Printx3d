@@ -54,8 +54,24 @@ model Color {
 
   textOrderItems OrderItem[] @relation("TextColor")
   baseOrderItems OrderItem[] @relation("BaseColor")
+  textCombos     ColorCombo[] @relation("ComboText")
+  baseCombos     ColorCombo[] @relation("ComboBase")
 
   @@map("colors")
+}
+
+// ─── Popular combos: one-tap colour pairs on the shop, picked in the admin ──
+model ColorCombo {
+  id          String   @id @default(uuid())
+  textColorId String   @map("text_color_id")
+  baseColorId String   @map("base_color_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  textColor Color @relation("ComboText", fields: [textColorId], references: [id], onDelete: Cascade)
+  baseColor Color @relation("ComboBase", fields: [baseColorId], references: [id], onDelete: Cascade)
+
+  @@unique([textColorId, baseColorId])
+  @@map("color_combos")
 }
 
 enum MaterialType {

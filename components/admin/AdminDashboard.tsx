@@ -36,7 +36,7 @@ import {
   faLayerGroup,
 } from "@fortawesome/free-solid-svg-icons";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
-import { FONT_STYLE_OPTIONS } from "@/types";
+import { FONT_STYLE_OPTIONS, type ColorCombo } from "@/types";
 
 // Dynamically load 3D Canvas for the Admin Live Test Bench without SSR
 const StudioCanvas = dynamic(() => import("@/components/3d/StudioCanvas"), {
@@ -172,6 +172,7 @@ interface Props {
   role: "admin" | "staff"; // staff (reception) sees only the order queue
   initialColors?: FilamentItem[];
   initialStyles?: StyleItem[];
+  initialCombos?: ColorCombo[];
 }
 
 const STATUS_CHIPS: Record<
@@ -236,6 +237,7 @@ export default function AdminDashboard({
   role,
   initialColors = [],
   initialStyles = [],
+  initialCombos = [],
 }: Props) {
   // Navigation tabs: 'orders' | 'filaments' | 'settings' | 'preview'
   const [activeTab, setActiveTab] = useState<"orders" | "filaments" | "settings" | "preview">("orders");
@@ -257,6 +259,10 @@ export default function AdminDashboard({
   const [newColorMaterials, setNewColorMaterials] = useState<string[]>([...MATERIAL_IDS]);
   const [newColorInStock, setNewColorInStock] = useState(true);
   const [filamentActionLoading, setFilamentActionLoading] = useState(false);
+  const [combos, setCombos] = useState<ColorCombo[]>(initialCombos);
+  const [comboTextId, setComboTextId] = useState("");
+  const [comboBaseId, setComboBaseId] = useState("");
+  const [comboSaving, setComboSaving] = useState(false);
 
   // 3D Sizing & Typography Settings State
   const [styles, setStyles] = useState<StyleItem[]>(initialStyles);
@@ -490,6 +496,40 @@ export default function AdminDashboard({
       }
     } catch (err) {
       console.error("Failed to delete color:", err);
+    }
+  };
+
+  // ─── Popular combos ─────────────────────────────────────────
+  const handleAddCombo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setComboSaving(true);
+    try {
+      const res = await fetch("/api/admin/combos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ textColorId: comboTextId, baseColorId: comboBaseId }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        alert(body.error ?? "Failed to add combo.");
+        return;
+      }
+      setCombos((prev) => [...prev, body]);
+      setComboTextId("");
+      setComboBaseId("");
+    } catch (err) {
+      console.error("Failed to add combo:", err);
+    } finally {
+      setComboSaving(false);
+    }
+  };
+
+  const handleDeleteCombo = async (comboId: string) => {
+    try {
+      const res = await fetch(`/api/admin/combos/${comboId}`, { method: "DELETE" });
+      if (res.ok) setCombos((prev) => prev.filter((c) => c.id !== comboId));
+    } catch (err) {
+      console.error("Failed to remove combo:", err);
     }
   };
 
@@ -1085,6 +1125,98 @@ export default function AdminDashboard({
                   </div>
                 );
               })}
+            </div>
+
+            {/* Popular combos: one-tap colour pairs above the shop's colour pickers */}
+            <div className="bg-white border border-border rounded-xl p-5 shadow-xs space-y-4">
+              <div>
+                <h2 className="text-sm font-bold text-primary-navy">Popular combos</h2>
+                <p className="text-xs text-secondary-slate">
+                  Colour pairs customers can pick in one tap. A combo shows only for the materials both colours come in, while both are in stock.
+                </p>
+              </div>
+
+              <form onSubmit={handleAddCombo} className="flex flex-wrap items-end gap-3">
+                {[
+                  { label: "Letters", value: comboTextId, set: setComboTextId },
+                  { label: "Base", value: comboBaseId, set: setComboBaseId },
+                ].map((field) => (
+                  <label key={field.label} className="block text-xs font-bold text-primary-navy uppercase tracking-wider">
+                    {field.label}
+                    <select
+                      value={field.value}
+                      onChange={(e) => field.set(e.target.value)}
+                      className="mt-1.5 block w-48 h-9 px-3 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold normal-case tracking-normal focus:bg-white focus:outline-none focus:border-slate-800 transition-all cursor-pointer"
+                    >
+                      <option value="">Choose a colour</option>
+                      {colors.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                          {c.inStock ? "" : " (out of stock)"}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+                <button
+                  type="submit"
+                  disabled={!comboTextId || !comboBaseId || comboTextId === comboBaseId || comboSaving}
+                  className="h-9 px-4 bg-tertiary-sage hover:bg-[#047857] disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-xs font-bold flex items-center gap-2 shadow-xs transition-all cursor-pointer"
+                >
+                  <FontAwesomeIcon icon={faPlus} className="text-xs" />
+                  <span>{comboSaving ? "Adding..." : "Add Combo"}</span>
+                </button>
+              </form>
+
+              {combos.length === 0 ? (
+                <p className="text-xs text-secondary-slate">No combos yet: the shop hides the section until you add one.</p>
+              ) : (
+                <ul className="flex flex-wrap gap-2">
+                  {combos.map((combo) => {
+                    const text = colors.find((c) => c.id === combo.textColorId);
+                    const base = colors.find((c) => c.id === combo.baseColorId);
+                    if (!text || !base) return null; // colour deleted: the database dropped the combo too
+                    const name = `${text.name} on ${base.name}`;
+                    const shared = text.materials.filter((m) => base.materials.includes(m)); // where the shop shows it
+                    return (
+                      <li
+                        key={combo.id}
+                        className={`flex items-center gap-2 pl-1.5 pr-1 py-1 border border-border rounded-full ${
+                          text.inStock && base.inStock ? "" : "opacity-60"
+                        }`}
+                      >
+                        <span
+                          className="w-7 h-7 rounded-full flex items-center justify-center border border-black/10 flex-shrink-0"
+                          style={{ backgroundColor: base.hexCode }}
+                        >
+                          <span
+                            className="w-3 h-3 rounded-full border border-black/10"
+                            style={{ backgroundColor: text.hexCode }}
+                          />
+                        </span>
+                        <span className="text-xs font-bold text-primary-navy">{name}</span>
+                        <span
+                          title={shared.length ? undefined : "These two colours share no material, so the shop never shows this combo"}
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold font-mono uppercase ${
+                            shared.length ? "bg-slate-100 text-slate-700" : "bg-rose-50 text-rose-700"
+                          }`}
+                        >
+                          {shared.length ? shared.map((m) => (m === "PLA" ? "PLA+" : m)).join(" / ") : "No shared material"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCombo(combo.id)}
+                          aria-label={`Remove ${name}`}
+                          title="Remove combo"
+                          className="w-6 h-6 rounded-full text-rose-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center text-xs transition-all cursor-pointer"
+                        >
+                          <FontAwesomeIcon icon={faXmark} />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
           </div>
         )}

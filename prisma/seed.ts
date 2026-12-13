@@ -67,7 +67,27 @@ async function main() {
     )
   );
 
-  console.log(`✅ Seeded ${styles.length} styles and ${colors.length} high-fidelity filament colors.`);
+  // Popular combos [letters, base], editable in the admin's Filaments tab; one by one so they keep this order
+  const comboData = [
+    ["color-sun-yellow", "color-matte-black"],
+    ["color-flame-orange", "color-matte-black"],
+    ["color-fire-red", "color-matte-black"],
+    ["color-sky-blue", "color-matte-black"],
+    ["color-arctic-white", "color-matte-black"],
+    ["color-fire-red", "color-arctic-white"],
+    ["color-sky-blue", "color-arctic-white"],
+    ["color-arctic-white", "color-bubble-pink"],
+    ["color-arctic-white", "color-flame-orange"],
+  ];
+  for (const [textColorId, baseColorId] of comboData) {
+    await prisma.colorCombo.upsert({
+      where: { textColorId_baseColorId: { textColorId, baseColorId } },
+      update: {},
+      create: { textColorId, baseColorId },
+    });
+  }
+
+  console.log(`✅ Seeded ${styles.length} styles, ${colors.length} filament colors and ${comboData.length} combos.`);
 }
 
 main()

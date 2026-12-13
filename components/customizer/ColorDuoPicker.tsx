@@ -1,39 +1,29 @@
 "use client";
 
-import { COLOR_DUO_PRESETS, type ColorDuoPreset, type FilamentColor } from "@/types";
+import type { ColorCombo, FilamentColor } from "@/types";
 
 interface ColorDuoPickerProps {
-  colors: FilamentColor[];
+  combos: ColorCombo[];
+  colors: FilamentColor[]; // in stock in the chosen material
   selectedBaseColorId: string | null;
   selectedTextColorId: string | null;
   onApplyDuo: (baseColorId: string, textColorId: string) => void;
 }
 
 export default function ColorDuoPicker({
+  combos,
   colors,
   selectedBaseColorId,
   selectedTextColorId,
   onApplyDuo,
 }: ColorDuoPickerProps) {
-  const selectedBaseColor = colors.find((c) => c.id === selectedBaseColorId);
-  const selectedTextColor = colors.find((c) => c.id === selectedTextColorId);
-
-  const handlePresetClick = (preset: ColorDuoPreset) => {
-    // Find closest color in inventory matching preset hex
-    const baseMatch =
-      colors.find((c) => c.hexCode.toLowerCase() === preset.baseColorHex.toLowerCase()) ||
-      colors.find((c) => c.name.toLowerCase().includes("black")) ||
-      colors[0];
-
-    const textMatch =
-      colors.find((c) => c.hexCode.toLowerCase() === preset.textColorHex.toLowerCase()) ||
-      colors.find((c) => c.name.toLowerCase().includes("gold")) ||
-      colors[1];
-
-    if (baseMatch && textMatch) {
-      onApplyDuo(baseMatch.id, textMatch.id);
-    }
-  };
+  // A combo shows only while both its colours can be printed
+  const shown = combos.flatMap((combo) => {
+    const text = colors.find((c) => c.id === combo.textColorId);
+    const base = colors.find((c) => c.id === combo.baseColorId);
+    return text && base ? [{ id: combo.id, text, base }] : [];
+  });
+  if (shown.length === 0) return null;
 
   return (
     <div role="group" aria-labelledby="duo-label" className="space-y-2">
@@ -41,19 +31,18 @@ export default function ColorDuoPicker({
         Popular combos
       </span>
       <div className="flex flex-wrap gap-2">
-        {COLOR_DUO_PRESETS.map((preset) => {
-          const isActive =
-            selectedBaseColor?.hexCode.toLowerCase() === preset.baseColorHex.toLowerCase() &&
-            selectedTextColor?.hexCode.toLowerCase() === preset.textColorHex.toLowerCase();
+        {shown.map(({ id, text, base }) => {
+          const name = `${text.name} on ${base.name}`;
+          const isActive = base.id === selectedBaseColorId && text.id === selectedTextColorId;
 
           return (
             <button
-              key={preset.name}
+              key={id}
               type="button"
-              title={preset.name}
-              aria-label={preset.name}
+              title={name}
+              aria-label={name}
               aria-pressed={isActive}
-              onClick={() => handlePresetClick(preset)}
+              onClick={() => onApplyDuo(base.id, text.id)}
               className={`w-11 h-11 rounded-full p-1 transition-shadow cursor-pointer focus-visible:outline-none ${
                 isActive
                   ? "ring-2 ring-primary-navy"
@@ -63,11 +52,11 @@ export default function ColorDuoPicker({
               {/* Base colour ring with the letter colour in the middle */}
               <span
                 className="w-full h-full rounded-full flex items-center justify-center border border-black/10"
-                style={{ backgroundColor: preset.baseColorHex }}
+                style={{ backgroundColor: base.hexCode }}
               >
                 <span
                   className="w-4 h-4 rounded-full border border-black/10"
-                  style={{ backgroundColor: preset.textColorHex }}
+                  style={{ backgroundColor: text.hexCode }}
                 />
               </span>
             </button>

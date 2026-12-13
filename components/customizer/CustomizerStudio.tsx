@@ -14,7 +14,7 @@ import MaterialSelector from "./MaterialSelector";
 import ColorPicker from "./ColorPicker";
 import ColorDuoPicker from "./ColorDuoPicker";
 import OrderModal from "./OrderModal";
-import { FONT_STYLE_OPTIONS, type Style, type FilamentColor, type StyleConfig } from "@/types";
+import { FONT_STYLE_OPTIONS, type Style, type FilamentColor, type StyleConfig, type ColorCombo } from "@/types";
 import { lineLimit } from "@/lib/keychain-text";
 import { MATERIALS, colorsFor, priceFor } from "@/lib/materials";
 import { keychainSize } from "@/lib/keychain-geometry";
@@ -62,9 +62,10 @@ if (typeof window !== "undefined") {
 interface Props {
   styles: (Style & { config: StyleConfig })[];
   colors: FilamentColor[];
+  combos: ColorCombo[];
 }
 
-export default function CustomizerStudio({ styles, colors }: Props) {
+export default function CustomizerStudio({ styles, colors, combos }: Props) {
   const studioRef = useRef<HTMLDivElement>(null);
 
   // Default text and selections
@@ -161,6 +162,7 @@ export default function CustomizerStudio({ styles, colors }: Props) {
                   <FontStyleSelector selectedId={selectedFontStyle} onSelect={setSelectedFontStyle} />
                   <MaterialSelector materials={materials} selectedId={material} onSelect={setMaterial} />
                   <ColorDuoPicker
+                    combos={combos}
                     colors={available}
                     selectedBaseColorId={selectedBaseColorId}
                     selectedTextColorId={selectedTextColorId}

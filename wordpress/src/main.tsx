@@ -12,7 +12,7 @@ import ColorDuoPicker from "@/components/customizer/ColorDuoPicker";
 import { keychainSize } from "@/lib/keychain-geometry";
 import { colorsFor, priceFor } from "@/lib/materials";
 import { lineLimit } from "@/lib/keychain-text";
-import { FONT_STYLE_OPTIONS, type Style, type FilamentColor } from "@/types";
+import { FONT_STYLE_OPTIONS, type Style, type FilamentColor, type ColorCombo } from "@/types";
 
 interface Cart {
   ajaxUrl: string;
@@ -22,6 +22,19 @@ interface Cart {
 const { styles = [], colors = [], materials = [], currency = "$", defaultText = "Your Name", cart = null } = (window as unknown as {
   PRINTX3D: { styles: Style[]; colors: FilamentColor[]; materials: { id: string; name: string }[]; currency?: string; defaultText?: string; cart?: Cart | null };
 }).PRINTX3D;
+// shortcut: the plugin's settings page has no combo editor, so it keeps the site's starter pairs
+// (by colour id); add one to printx3d.php if shops need their own.
+const combos: ColorCombo[] = [
+  ["color-sun-yellow", "color-matte-black"],
+  ["color-flame-orange", "color-matte-black"],
+  ["color-fire-red", "color-matte-black"],
+  ["color-sky-blue", "color-matte-black"],
+  ["color-arctic-white", "color-matte-black"],
+  ["color-fire-red", "color-arctic-white"],
+  ["color-sky-blue", "color-arctic-white"],
+  ["color-arctic-white", "color-bubble-pink"],
+  ["color-arctic-white", "color-flame-orange"],
+].map(([textColorId, baseColorId]) => ({ id: `${textColorId}+${baseColorId}`, textColorId, baseColorId }));
 // Personal-use fonts are not shipped with the plugin (see copy-fonts.mjs)
 const fonts = FONT_STYLE_OPTIONS.filter((f) => !f.personalUseOnly);
 
@@ -88,6 +101,7 @@ function Studio() {
         <FontStyleSelector selectedId={font} onSelect={setFont} options={fonts} />
         <MaterialSelector materials={materials} selectedId={material} onSelect={setMaterial} />
         <ColorDuoPicker
+          combos={combos}
           colors={available}
           selectedBaseColorId={baseColor?.id ?? null}
           selectedTextColorId={textColor?.id ?? null}

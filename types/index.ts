@@ -181,80 +181,12 @@ export interface FilamentColor {
   inStock: boolean;
 }
 
-// ─── Popular Two-Tone Combinations (From Real Product Shots) ──
-export interface ColorDuoPreset {
-  name: string;
-  baseColorHex: string;
-  textColorHex: string;
-  baseColorName: string;
-  textColorName: string;
+// ─── Popular combos (picked in the admin's Filaments tab) ──────
+export interface ColorCombo {
+  id: string;
+  textColorId: string;
+  baseColorId: string;
 }
-
-export const COLOR_DUO_PRESETS: ColorDuoPreset[] = [
-  {
-    name: "Onyx & Sun",
-    baseColorHex: "#111111",
-    textColorHex: "#FFD000",
-    baseColorName: "Matte Black",
-    textColorName: "Sunflower Yellow",
-  },
-  {
-    name: "Onyx & Blaze",
-    baseColorHex: "#111111",
-    textColorHex: "#FF6600",
-    baseColorName: "Matte Black",
-    textColorName: "Flame Orange",
-  },
-  {
-    name: "Onyx & Crimson",
-    baseColorHex: "#111111",
-    textColorHex: "#E50914",
-    baseColorName: "Matte Black",
-    textColorName: "Fire Red",
-  },
-  {
-    name: "Onyx & Azure",
-    baseColorHex: "#111111",
-    textColorHex: "#00A3FF",
-    baseColorName: "Matte Black",
-    textColorName: "Sky Cyan",
-  },
-  {
-    name: "Onyx & Pearl",
-    baseColorHex: "#111111",
-    textColorHex: "#F8FAFC",
-    baseColorName: "Matte Black",
-    textColorName: "Arctic White",
-  },
-  {
-    name: "Pearl & Crimson",
-    baseColorHex: "#F8FAFC",
-    textColorHex: "#E50914",
-    baseColorName: "Arctic White",
-    textColorName: "Fire Red",
-  },
-  {
-    name: "Pearl & Azure",
-    baseColorHex: "#F8FAFC",
-    textColorHex: "#00A3FF",
-    baseColorName: "Arctic White",
-    textColorName: "Sky Cyan",
-  },
-  {
-    name: "Berry & Pearl",
-    baseColorHex: "#FF2E93",
-    textColorHex: "#F8FAFC",
-    baseColorName: "Neon Rose",
-    textColorName: "Arctic White",
-  },
-  {
-    name: "Blaze & Pearl",
-    baseColorHex: "#FF6600",
-    textColorHex: "#F8FAFC",
-    baseColorName: "Flame Orange",
-    textColorName: "Arctic White",
-  },
-];
 
 // ─── Customizer / 3D Preview ──────────────────────────────────
 export interface CustomizerState {

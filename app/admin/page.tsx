@@ -4,7 +4,7 @@ import AdminDashboard from "@/components/admin/AdminDashboard";
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
-  const [orders, colors, styles] = await Promise.all([
+  const [orders, colors, styles, combos] = await Promise.all([
     db.order.findMany({
       orderBy: { createdAt: "desc" },
       include: {
@@ -23,6 +23,10 @@ export default async function AdminPage() {
     }),
     db.style.findMany({
       orderBy: { name: "asc" },
+    }),
+    db.colorCombo.findMany({
+      orderBy: { createdAt: "asc" },
+      select: { id: true, textColorId: true, baseColorId: true },
     }),
   ]);
 
@@ -53,6 +57,7 @@ export default async function AdminPage() {
       role="admin"
       initialColors={colors}
       initialStyles={serializedStyles}
+      initialCombos={combos}
     />
   );
 }
